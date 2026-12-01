@@ -128,6 +128,38 @@
   }
   .design-opt .sw{ width:26px; height:26px; border-radius:999px; flex-shrink:0; border:2px solid var(--border-strong); }
   .design-opt[aria-pressed="true"]{ background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  /* Filter bei "Übung wählen" und "Meine Filter" im Profil */
+  .filter-bar{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .filter-btn{ width:auto; min-height:40px; padding:8px 14px; }
+  .filter-btn.on{ border-color: var(--accent); color: var(--accent); }
+  .filter-tags{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .filter-tag{ padding:4px 10px; border-radius:999px; border:1px solid var(--accent); color: var(--accent); font-size:0.78rem; font-weight:600; }
+  .filter-list{ margin:-4px 0 14px; max-height:46vh; overflow-y:auto; border:1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-solid); }
+  .filter-item{ border-top:1px solid var(--border); }
+  .filter-item:first-child{ border-top:none; }
+  .filter-more, .filter-none{ padding:12px; color: var(--text-dim); font-size:0.85rem; }
+  .kbadge{ display:inline-block; margin-right:6px; padding:1px 6px; border-radius:4px; background: var(--accent); color: var(--accent-text); font-size:0.7rem; font-weight:700; vertical-align:1px; }
+  .filter-sheet-bg{ align-items:flex-end; padding:0; }
+  .filter-sheet{ max-width:none; border-radius:16px 16px 0 0; max-height:85vh; overflow-y:auto; }
+  .filter-glabel{ margin:14px 0 8px; font-size:0.85rem; font-weight:600; color: var(--text-dim); }
+  .filter-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .filter-chip{
+    min-height:44px; padding:8px 14px; background: transparent; color: var(--text); border:1px solid var(--border-strong);
+    border-radius: var(--radius); font-family:inherit; font-size:0.9rem; font-weight:600; cursor:pointer;
+  }
+  .filter-chip.active{ background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .filter-toggles{ display:flex; flex-direction:column; gap:10px; }
+  .filter-toggle{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:10px 12px; text-align:left;
+    background: transparent; color: var(--text); border:1px solid var(--border-strong); border-radius: var(--radius); font-family:inherit; cursor:pointer;
+  }
+  .filter-toggle b{ display:block; font-size:0.95rem; }
+  .filter-toggle small{ display:block; margin-top:2px; color: var(--text-dim); font-size:0.78rem; font-weight:400; }
+  .filter-toggle .tsw{ position:relative; flex-shrink:0; width:44px; height:26px; border-radius:999px; border:2px solid var(--border-strong); }
+  .filter-toggle .tsw::after{ content:''; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background: var(--border-strong); transition: transform .15s; }
+  .filter-toggle[aria-pressed="true"]{ border-color: var(--accent); }
+  .filter-toggle[aria-pressed="true"] .tsw{ border-color: var(--accent); background: var(--accent); }
+  .filter-toggle[aria-pressed="true"] .tsw::after{ transform: translateX(18px); background: var(--accent-text); }
 
   *{ box-sizing: border-box; }
   html,body{ margin:0; padding:0; }
@@ -970,6 +1002,15 @@
     </div>
     <div class="formmsg" id="designMsg"></div>
   </section>
+  <section id="filterBox">
+    <div class="design-title">Meine Filter</div>
+    <p class="hint" style="margin:0 0 10px;">Bestimmt, welche Filter bei „Übung wählen“ erscheinen.</p>
+    <div class="filter-toggles" id="filterToggles">
+      <button type="button" class="filter-toggle" data-g="womit" aria-pressed="true"><span><b>Womit</b><small>Kieser · Freihantel · Körpergewicht · Kabel/Maschine</small></span><span class="tsw"></span></button>
+      <button type="button" class="filter-toggle" data-g="muskel" aria-pressed="true"><span><b>Muskelgruppe</b><small>Brust · Rücken · Beine · Schultern · Arme · Bauch</small></span><span class="tsw"></span></button>
+    </div>
+    <div class="formmsg" id="filterMsg"></div>
+  </section>
   <p class="attrib">Der Übungskatalog beruht auf Daten von <a href="https://wger.de" target="_blank" rel="noopener">wger.de</a> (wger-Projekt), Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Namen und Zuordnungen wurden angepasst.</p>
   <div class="kw-foot">
     <div data-kw-install hidden></div>
@@ -1239,6 +1280,10 @@
     <div class="hint" id="pickDateHint" style="margin-top:0;"></div>
     <div id="quickChips"></div>
     <div id="pickFree">
+    <div class="filter-bar" id="filterBar" style="display:none;">
+      <button type="button" class="btn filter-btn" id="filterOpenBtn">Filter ▾</button>
+      <div class="filter-tags" id="filterTags"></div>
+    </div>
     <div class="field">
       <label for="fExercise">Übung</label>
       <div class="clear-wrap">
@@ -1247,6 +1292,7 @@
         <button type="button" class="clear-btn" id="clearExerciseBtn" aria-label="Übung löschen">×</button>
       </div>
     </div>
+    <div class="filter-list" id="filterList" style="display:none;"></div>
     <button class="btn btn-primary" id="continueToDetailBtn" style="width:100%;">Weiter</button>
     </div>
   </section>
@@ -1400,6 +1446,18 @@
   </section>
 </div>
 
+<!-- Filter bei "Übung wählen" -->
+<div class="modal-backdrop filter-sheet-bg" id="filterSheet" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="filterSheetTitle">
+  <div class="modal-box filter-sheet">
+    <h2 id="filterSheetTitle">Filter</h2>
+    <div id="filterSheetBody"></div>
+    <div class="modal-actions" style="margin-top:18px;">
+      <button type="button" class="btn" id="filterResetBtn">Zurücksetzen</button>
+      <button type="button" class="btn btn-primary" id="filterDoneBtn">Fertig</button>
+    </div>
+  </div>
+</div>
+
 <!-- Sicherheitsabfrage vor dem Beenden -->
 <div class="modal-backdrop" id="finishModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="finishModalTitle">
   <div class="modal-box">
@@ -1511,6 +1569,66 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     }
   });
 
+  // ---------- Filter bei "Übung wählen" (Gruppen: Womit, Muskelgruppe) ----------
+  // Welche Gruppen ein Mitglied sieht, steht im Profil (members.trainingsbuch_filter, JSON) und im Browser.
+  // Der Coach kann es vorbelegen; ohne Angabe sind beide Gruppen an. Gewählte Werte merkt sich nur das Gerät.
+  const FILTER_MUSKEL = {
+    'Brust': ['Brust'],
+    'Rücken': ['Rücken', 'Unterer Rücken', 'Trapez'],
+    'Beine': ['Quadrizeps', 'Adduktoren', 'Beinbeuger', 'Waden', 'Schienbein', 'Gesäß'],
+    'Schultern': ['Schultern', 'Nacken'],
+    'Arme': ['Bizeps', 'Trizeps', 'Unterarme'],
+    'Bauch': ['Bauch', 'Obliques']
+  };
+  const FILTER_GROUPS = {
+    womit: { name: 'Womit', vals: ['Kieser', 'Freihantel', 'Körpergewicht', 'Kabel/Maschine'] },
+    muskel: { name: 'Muskelgruppe', vals: Object.keys(FILTER_MUSKEL) }
+  };
+  let filterCfg = { womit: true, muskel: true };
+  let filterSel = { womit: [], muskel: [] };
+  function parseFilterCfg(raw){
+    const c = { womit: true, muskel: true };
+    try{
+      const o = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if(o && typeof o === 'object'){ if(o.womit === false) c.womit = false; if(o.muskel === false) c.muskel = false; }
+    }catch(e){}
+    return c;
+  }
+  function saveFilterSel(){ try{ localStorage.setItem('tb_filter_sel', JSON.stringify(filterSel)); }catch(e){} }
+  function syncFilterFromProfile(){
+    let raw = pb.authStore.model && pb.authStore.model.trainingsbuch_filter;
+    if(!raw){ try{ raw = localStorage.getItem('tb_filter_cfg'); }catch(e){} }
+    filterCfg = parseFilterCfg(raw);
+    let sel = {};
+    try{ sel = JSON.parse(localStorage.getItem('tb_filter_sel') || '{}') || {}; }catch(e){}
+    Object.keys(FILTER_GROUPS).forEach(g => {
+      const ok = Array.isArray(sel[g]) ? sel[g].filter(v => FILTER_GROUPS[g].vals.includes(v)) : [];
+      filterSel[g] = filterCfg[g] ? ok : [];
+    });
+    document.querySelectorAll('#filterToggles .filter-toggle').forEach(b => b.setAttribute('aria-pressed', String(!!filterCfg[b.dataset.g])));
+    if(typeof renderFilterBar === 'function') renderFilterBar();
+  }
+  document.getElementById('filterToggles').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('.filter-toggle');
+    if(!b) return;
+    const g = b.dataset.g, msg = document.getElementById('filterMsg');
+    msg.classList.remove('error');
+    filterCfg[g] = !filterCfg[g];
+    if(!filterCfg[g]) filterSel[g] = [];
+    saveFilterSel();
+    b.setAttribute('aria-pressed', String(!!filterCfg[g]));
+    renderFilterBar();
+    const json = JSON.stringify(filterCfg);
+    try{ localStorage.setItem('tb_filter_cfg', json); }catch(e){}
+    try{
+      const rec = await pb.collection('members').update(pb.authStore.model.id, { trainingsbuch_filter: json });
+      if('trainingsbuch_filter' in rec) msg.textContent = '✓ Gespeichert.';
+      else { msg.textContent = 'Nur auf diesem Gerät gespeichert: In PocketBase fehlt das Feld (Einrichtungsskript).'; msg.classList.add('error'); }
+    }catch(e){
+      msg.textContent = 'Nur auf diesem Gerät gespeichert.';
+    }
+  });
+
   // ---------- Trainings: jede Einheit hat eine Kennung ----------
   // Ein Training beginnt mit "Training starten"/"nachtragen" und endet mit "Training fertig".
   // Einträge ohne training_id (ältere) zählen pro Datum als ein Training.
@@ -1583,6 +1701,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
 
   async function loadEntries(){
     syncDesignFromProfile();
+    syncFilterFromProfile();
     document.getElementById('coachLink').style.display = (pb.authStore.model && pb.authStore.model.email === 'patrick@ascensus.fit') ? '' : 'none';
     try{
       entries = await pb.collection('trainingsbuch_entries').getFullList({ sort: '-date' });
@@ -1611,7 +1730,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
 
   // ---------- Übungskatalog (PocketBase-Sammlung uebungskatalog, Import aus wger) ----------
   // Exakter Name -> Gruppe wird automatisch genutzt, ähnlicher Name -> Vorschlag.
-  let catalog = [];            // [{name, norm, gruppe}]
+  let catalog = [];            // [{name, norm, gruppe, art[]}]
   let catalogExact = {};       // norm -> gruppe
   let catalogImg = {};         // norm -> Bildadresse (liegt in PocketBase, nie bei wger)
   function normName(n){
@@ -1621,7 +1740,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
   async function loadCatalog(){
     catalog = []; catalogExact = {}; catalogImg = {};
     try{
-      const recs = await pb.collection('uebungskatalog').getFullList({ fields: 'id,collectionId,collectionName,name,muskelgruppe,bild', batch: 500 });
+      const recs = await pb.collection('uebungskatalog').getFullList({ fields: 'id,collectionId,collectionName,name,muskelgruppe,art,bild', batch: 500 });
       recs.forEach(r => {
         const norm = normName(r.name);
         if(norm && r.bild && !catalogImg[norm]){
@@ -1629,7 +1748,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
         }
         if(!r.name || !muscleGroups.includes(r.muskelgruppe) || r.muskelgruppe === 'Sonstiges') return;
         if(!norm) return;
-        catalog.push({ name: r.name, norm, gruppe: r.muskelgruppe });
+        catalog.push({ name: r.name, norm, gruppe: r.muskelgruppe, art: String(r.art || '').split(',').map(x => x.trim()).filter(Boolean) });
         if(!catalogExact[norm]) catalogExact[norm] = r.muskelgruppe;
       });
     }catch(e){ /* Sammlung leer oder nicht lesbar: dann bleibt es bei der Nachfrage */ }
@@ -2832,6 +2951,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     fExercise.value = '';
     updateClearBtn();
     renderQuickChips();
+    renderFilterBar();
     showSubsection('pick');
   }
 
@@ -3199,6 +3319,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     const fromCatalog = catalog.filter(c => !own.has(c.norm)).sort((x, y) => x.name.localeCompare(y.name, 'de'));
     suggestAll = names.map(n => ({ name: n, norm: normName(n), gruppe: '', own: true }))
       .concat(fromCatalog.map(c => ({ name: c.name, norm: c.norm, gruppe: c.gruppe, own: false })));
+    renderFilterList();
   }
 
   // ---------- Form: last-value hint ----------
@@ -3263,6 +3384,71 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     document.getElementById('suggestBox').classList.remove('open');
     fExercise.blur();
   });
+
+  // ---------- Filter: Knopf, Sheet und gefilterte Liste ----------
+  function filterActive(){ return Object.keys(FILTER_GROUPS).some(g => filterCfg[g] && filterSel[g].length); }
+  function matchesFilter(c){
+    if(filterCfg.womit && filterSel.womit.length && !filterSel.womit.some(v => c.art.includes(v))) return false;
+    if(filterCfg.muskel && filterSel.muskel.length && !filterSel.muskel.some(g => FILTER_MUSKEL[g].includes(c.gruppe))) return false;
+    return true;
+  }
+  const FILTER_LIST_MAX = 120;
+  function renderFilterList(){
+    const box = document.getElementById('filterList');
+    if(!filterActive()){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    const q = normName(fExercise.value);
+    const own = new Set(suggestAll.filter(x => x.own).map(x => x.norm));
+    const list = catalog.filter(c => matchesFilter(c) && (!q || c.norm.includes(q)))
+      .sort((a, b) => (own.has(b.norm) - own.has(a.norm)) || a.name.localeCompare(b.name, 'de'));
+    box.style.display = '';
+    if(!list.length){ box.innerHTML = '<div class="filter-none">Keine Übung passt zu diesen Filtern.</div>'; return; }
+    box.innerHTML = list.slice(0, FILTER_LIST_MAX).map(c =>
+      `<button type="button" class="suggest-item filter-item" data-name="${escapeHtml(c.name)}"><span>${c.art.includes('Kieser') ? '<span class="kbadge">Kieser</span>' : ''}${escapeHtml(c.name)}</span><small>${escapeHtml(c.gruppe)}</small></button>`
+    ).join('') + (list.length > FILTER_LIST_MAX ? `<div class="filter-more">${list.length - FILTER_LIST_MAX} weitere: Filter eingrenzen oder Namen eintippen.</div>` : '');
+  }
+  function renderFilterBar(){
+    const gs = Object.keys(FILTER_GROUPS).filter(g => filterCfg[g]);
+    document.getElementById('filterBar').style.display = gs.length ? '' : 'none';
+    const tags = gs.flatMap(g => filterSel[g]);
+    document.getElementById('filterTags').innerHTML = tags.length
+      ? tags.map(t => `<span class="filter-tag">${escapeHtml(t)}</span>`).join('')
+      : '<span class="hint" style="margin:0;">keiner aktiv</span>';
+    document.getElementById('filterOpenBtn').classList.toggle('on', tags.length > 0);
+    renderFilterList();
+  }
+  const filterSheet = document.getElementById('filterSheet');
+  function renderFilterSheet(){
+    const gs = Object.keys(FILTER_GROUPS).filter(g => filterCfg[g]);
+    document.getElementById('filterSheetBody').innerHTML = gs.map(g =>
+      `<div class="filter-glabel">${FILTER_GROUPS[g].name}</div><div class="filter-chips">` +
+      FILTER_GROUPS[g].vals.map(v => {
+        const on = filterSel[g].includes(v);
+        return `<button type="button" class="filter-chip${on ? ' active' : ''}" data-g="${g}" data-v="${escapeHtml(v)}" aria-pressed="${on}">${escapeHtml(v)}</button>`;
+      }).join('') + '</div>').join('');
+    const n = filterActive() ? catalog.filter(matchesFilter).length : 0;
+    document.getElementById('filterDoneBtn').textContent = n ? `Fertig · ${n} Übungen` : 'Fertig';
+  }
+  document.getElementById('filterOpenBtn').addEventListener('click', () => { renderFilterSheet(); filterSheet.style.display = 'flex'; });
+  document.getElementById('filterDoneBtn').addEventListener('click', () => { filterSheet.style.display = 'none'; });
+  filterSheet.addEventListener('click', ev => { if(ev.target === filterSheet) filterSheet.style.display = 'none'; });
+  document.getElementById('filterResetBtn').addEventListener('click', () => {
+    Object.keys(FILTER_GROUPS).forEach(g => { filterSel[g] = []; });
+    saveFilterSel(); renderFilterSheet(); renderFilterBar();
+  });
+  document.getElementById('filterSheetBody').addEventListener('click', ev => {
+    const c = ev.target.closest('.filter-chip');
+    if(!c) return;
+    const sel = filterSel[c.dataset.g], i = sel.indexOf(c.dataset.v);
+    if(i === -1) sel.push(c.dataset.v); else sel.splice(i, 1);
+    saveFilterSel(); renderFilterSheet(); renderFilterBar();
+  });
+  document.getElementById('filterList').addEventListener('click', ev => {
+    const it = ev.target.closest('.filter-item');
+    if(!it) return;
+    fExercise.value = it.dataset.name;
+    showDetailStep();
+  });
+  fExercise.addEventListener('input', renderFilterList);
 
   // ---------- Übungsfeld: x zum Leeren ----------
   const clearExerciseBtn = document.getElementById('clearExerciseBtn');
