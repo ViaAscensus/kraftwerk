@@ -42,6 +42,18 @@ mit späterem Abgleich gibt es noch nicht).
 - Datei der Hülle geändert? `VERSION` in `sw.js` hochzählen (`kw-1` → `kw-2`), sonst
   halten Geräte die alte Fassung, bis der Hintergrundabgleich sie erneuert hat.
 
+## Wer trainiert gerade
+
+Während eines laufenden Trainings (ab „Training starten“ bis „Training beenden“, längstens
+60 Minuten nach dem letzten Satz) schreibt die App etwa jede Minute ein Lebenszeichen in
+`training_aktiv` (ein Datensatz je Mitglied, `puls` zählt hoch). Die Zahl der anderen Aktiven
+kommt aus der Sicht `training_aktiv_zahl` (letzte 3 Minuten, ohne Namen, eigener Eintrag
+wird abgezogen), Hinweise des Coaches aus `coach_nachrichten` (nur solche, die nach Trainingsbeginn
+gesendet wurden; schließbar, gemerkt in `tb_coachmsg_seen`). Opt-out im Profil („Training
+teilen“, `members.praesenz_aus`, Rückfall `localStorage tb_praes_aus`); wer es ausschaltet, sieht
+auch selbst nichts. Fehlen die Sammlungen, bleibt das Feature stumm. Einrichtung: `tools/richte-praesenz-ein.py`
+im Repo `coach`. Datenschutzerklärung (`ascensus-homepage`, DE und EN) nennt die Funktion.
+
 ## Anmeldung
 
 `index.html` leitet ohne gültige Anmeldung auf `login.html`. Bei jedem Start wird die

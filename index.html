@@ -148,6 +148,13 @@
     border-radius: var(--radius); font-family:inherit; font-size:0.9rem; font-weight:600; cursor:pointer;
   }
   .filter-chip.active{ background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  /* Wer trainiert gerade: Zähler und Hinweis vom Coach */
+  .praes-bar{ margin:8px 18px 0; padding:10px 14px; border:1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-size:0.88rem; display:none; align-items:center; gap:10px; }
+  .praes-bar.on{ display:flex; }
+  .praes-bar .dot{ width:9px; height:9px; border-radius:50%; background: var(--leicht); flex:none; }
+  .praes-bar.coach{ background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .praes-bar .txt{ flex:1; }
+  .praes-bar button{ flex:none; min-height:36px; padding:0 12px; border:1px solid currentColor; border-radius: var(--radius); background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; }
   .filter-toggles{ display:flex; flex-direction:column; gap:10px; }
   .filter-toggle{
     display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; padding:10px 12px; text-align:left;
@@ -941,6 +948,8 @@
   </div>
 </header>
 <div id="loadingState" class="loading">Lade Trainingsbuch …</div>
+<div class="praes-bar coach" id="coachMsgBar" role="status"><span class="txt" id="coachMsgTxt"></span><button type="button" id="coachMsgOk">OK</button></div>
+<div class="praes-bar" id="praesBar" role="status"><span class="dot" aria-hidden="true"></span><span class="txt" id="praesTxt"></span></div>
 
 <!-- ========== Übersicht ========== -->
 <div class="screen" id="overview-screen">
@@ -1010,6 +1019,14 @@
       <button type="button" class="filter-toggle" data-g="muskel" aria-pressed="true"><span><b>Muskelgruppe</b><small>Brust · Rücken · Beine · Schultern · Arme · Bauch</small></span><span class="tsw"></span></button>
     </div>
     <div class="formmsg" id="filterMsg"></div>
+  </section>
+  <section id="praesBox">
+    <div class="design-title">Training teilen</div>
+    <p class="hint" style="margin:0 0 10px;">Während du trainierst, zählst du für andere Mitglieder mit. Sie sehen nur die Zahl, keine Namen und keine Übungen. Ausgeschaltet zählst du nicht mit und siehst selbst keine Zahl und keine Hinweise vom Coach.</p>
+    <div class="filter-toggles">
+      <button type="button" class="filter-toggle" id="praesToggle" aria-pressed="true"><span><b>Mitzählen</b><small>Zeigt anderen, dass gerade jemand trainiert</small></span><span class="tsw"></span></button>
+    </div>
+    <div class="formmsg" id="praesMsg"></div>
   </section>
   <p class="attrib">Der Übungskatalog beruht auf Daten von <a href="https://wger.de" target="_blank" rel="noopener">wger.de</a> (wger-Projekt), Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Namen und Zuordnungen wurden angepasst.</p>
   <div class="kw-foot">
@@ -1652,10 +1669,11 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     if(activeTraining && Date.now() - activeTraining.lastMs > ACTIVE_MAX_MS){ activeTraining = null; saveActive(); }
   }
   function startTraining(date){
-    activeTraining = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, lastMs: Date.now() };
+    activeTraining = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, lastMs: Date.now(), startMs: Date.now() };
     saveActive();
     forgetSetEnd();
     trainingStartMs = null;
+    praesTick();
   }
   function entryMs(e){
     const t = e.created ? new Date(String(e.created).replace(' ', 'T')).getTime() : NaN;
@@ -1673,6 +1691,90 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     });
     return Object.values(map).sort((a, b) => a.date.localeCompare(b.date) || a.startMs - b.startMs);
   }
+
+
+  // ---------- Wer trainiert gerade (Zähler, Hinweise vom Coach) ----------
+  // Solange ein Training läuft, meldet Kraftwerk jede Minute ein Lebenszeichen (Sammlung training_aktiv, ein
+  // Datensatz je Mitglied). Andere Mitglieder sehen nur die Zahl (Sicht training_aktiv_zahl), keine Namen.
+  // Wer in "Training teilen" ausschaltet, wird nicht gezählt und sieht selbst weder Zahl noch Hinweise.
+  // Fehlen die Sammlungen (Einrichtungsskript), bleibt alles stumm. Ein Training zählt höchstens 60 Minuten
+  // nach dem letzten Satz, ein vergessenes "Training fertig" läuft also nicht ewig.
+  const PRAES_BEAT_MS = 60000, PRAES_IDLE_MS = 60 * 60000;
+  let praesRec = null, praesPuls = 0, praesBusy = false, praesMissing = false;
+  function praesOff(){
+    const m = pb.authStore.model;
+    if(m && typeof m.praesenz_aus === 'boolean') return m.praesenz_aus;
+    try{ return localStorage.getItem('tb_praes_aus') === '1'; }catch(e){ return false; }
+  }
+  function praesLaeuft(){
+    return !!(activeTraining && Date.now() - activeTraining.lastMs <= PRAES_IDLE_MS);
+  }
+  function praesAnzeige(n, msg){
+    const bar = document.getElementById('praesBar'), cm = document.getElementById('coachMsgBar');
+    bar.classList.toggle('on', n > 0);
+    if(n > 0) document.getElementById('praesTxt').textContent = n === 1 ? '1 weiteres Mitglied trainiert gerade' : n + ' weitere Mitglieder trainieren gerade';
+    cm.classList.toggle('on', !!msg);
+    if(msg){ document.getElementById('coachMsgTxt').textContent = msg.text; cm.dataset.id = msg.id; }
+  }
+  async function praesStop(){
+    const rec = praesRec; praesRec = null; praesPuls = 0;
+    praesAnzeige(0, null);
+    if(rec){ try{ await pb.collection('training_aktiv').delete(rec.id); }catch(e){} }
+  }
+  async function praesTick(){
+    if(praesBusy || praesMissing || !pb.authStore.isValid) return;
+    if(!praesLaeuft() || praesOff()){ if(praesRec || document.getElementById('praesBar').classList.contains('on') || document.getElementById('coachMsgBar').classList.contains('on')) await praesStop(); return; }
+    praesBusy = true;
+    try{
+      const uid = pb.authStore.model.id;
+      praesPuls++;
+      if(praesRec){
+        try{ praesRec = await pb.collection('training_aktiv').update(praesRec.id, { puls: praesPuls }); }
+        catch(e){ if(e && e.status === 404) praesRec = null; else throw e; }
+      }
+      if(!praesRec){
+        const alt = await pb.collection('training_aktiv').getList(1, 1, { filter: pb.filter('member = {:m}', { m: uid }) });
+        praesRec = alt.items[0]
+          ? await pb.collection('training_aktiv').update(alt.items[0].id, { puls: praesPuls })
+          : await pb.collection('training_aktiv').create({ member: uid, puls: praesPuls });
+      }
+      const z = await pb.collection('training_aktiv_zahl').getFullList();
+      const andere = Math.max(0, (z[0] ? Number(z[0].anzahl) || 0 : 0) - 1);
+      let msg = null;
+      try{
+        const l = await pb.collection('coach_nachrichten').getList(1, 1, { sort: '-created' });
+        const m = l.items[0];
+        const start = (activeTraining.startMs || activeTraining.lastMs) - 60000;
+        let seen = ''; try{ seen = localStorage.getItem('tb_coachmsg_seen') || ''; }catch(e){}
+        if(m && m.id !== seen && new Date(String(m.created).replace(' ', 'T')).getTime() >= start) msg = { id: m.id, text: m.text };
+      }catch(e){}
+      praesAnzeige(andere, msg);
+    }catch(e){
+      if(e && (e.status === 400 || e.status === 403 || e.status === 404)) praesMissing = true; // Sammlungen fehlen oder gesperrt
+      console.error(e);
+    }finally{ praesBusy = false; }
+  }
+  document.getElementById('coachMsgOk').addEventListener('click', () => {
+    const cm = document.getElementById('coachMsgBar');
+    try{ localStorage.setItem('tb_coachmsg_seen', cm.dataset.id || ''); }catch(e){}
+    cm.classList.remove('on');
+  });
+  document.getElementById('praesToggle').addEventListener('click', async () => {
+    const b = document.getElementById('praesToggle'), msg = document.getElementById('praesMsg');
+    msg.classList.remove('error');
+    const aus = !praesOff() ? true : false; // neuer Zustand von "praesenz_aus"
+    b.setAttribute('aria-pressed', String(!aus));
+    try{ localStorage.setItem('tb_praes_aus', aus ? '1' : '0'); }catch(e){}
+    try{
+      const rec = await pb.collection('members').update(pb.authStore.model.id, { praesenz_aus: aus });
+      if('praesenz_aus' in rec) msg.textContent = '✓ Gespeichert.';
+      else { msg.textContent = 'Nur auf diesem Gerät gespeichert: In PocketBase fehlt das Feld (Einrichtungsskript).'; msg.classList.add('error'); }
+    }catch(e){ msg.textContent = 'Nur auf diesem Gerät gespeichert.'; }
+    if(aus) praesStop(); else praesTick();
+  });
+  function syncPraesToggle(){ document.getElementById('praesToggle').setAttribute('aria-pressed', String(!praesOff())); }
+  setInterval(praesTick, PRAES_BEAT_MS);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') praesTick(); });
 
   // Bildschirm bleibt im Training an (Wake Lock), damit Timer und Töne zuverlässig laufen
   let wakeLock = null;
@@ -1702,6 +1804,8 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
   async function loadEntries(){
     syncDesignFromProfile();
     syncFilterFromProfile();
+    syncPraesToggle();
+    praesTick();
     document.getElementById('coachLink').style.display = (pb.authStore.model && pb.authStore.model.email === 'patrick@ascensus.fit') ? '' : 'none';
     try{
       entries = await pb.collection('trainingsbuch_entries').getFullList({ sort: '-date' });
@@ -2855,6 +2959,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
   function openBackfill(){
     backfillMode = true;
     activeTraining = null; saveActive(); // ein laufendes Training ist damit beendet
+    praesStop();
     const d = document.getElementById('fDate');
     d.max = todayIso();
     d.value = todayIso();
@@ -3946,6 +4051,7 @@ const BODY_ASSETS = {"male":{"front":{"viewBox":"0 0 724 1448","outline":["M 309
     const donePlan = activeTraining && activeTraining.plan ? activeTraining.plan : null;
     activeTraining = null; // Training beendet: nicht mehr fortsetzbar
     saveActive();
+    praesStop();
     showSummary(date, doneKey, donePlan);
     trainingStartMs = null;
   });
